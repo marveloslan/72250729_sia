@@ -2,6 +2,8 @@
 // edit_matakuliah.php -> Form ubah Matakuliah (UPDATE)
 require_once 'koneksi.php';
 require_once 'fungsi.php';
+require_once 'helpers.php';
+check_role(['admin']);
 
 $halaman = 'matakuliah';
 $judul   = 'Edit Matakuliah';

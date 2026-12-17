@@ -2,6 +2,8 @@
 // hapus_dosen.php -> Hapus Dosen (DELETE). Hanya menerima POST dari tombol DELETE di dosen.php
 require_once 'koneksi.php';
 require_once 'fungsi.php';
+require_once 'helpers.php';
+check_role(['admin']);
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $kunci = trim($_POST['nik'] ?? '');

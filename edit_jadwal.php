@@ -2,6 +2,8 @@
 // edit_jadwal.php -> Form ubah Jadwal (UPDATE)
 require_once 'koneksi.php';
 require_once 'fungsi.php';
+require_once 'helpers.php';
+check_role(['admin']);
 
 $halaman = 'jadwal';
 $daftar_hari = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];

@@ -56,3 +56,63 @@ function check_role(array $allowedRoles): void {
         exit();
     }
 }
+
+function format_tanggal_indo(?string $datetime): string {
+    if (empty($datetime)) {
+        return '-';
+    }
+    return date('d-m-Y H:i', strtotime($datetime));
+}
+
+function upload_foto_profil(array $fileInput, string $kode, string $prefix = 'mhs', string $targetDir = 'uploads/'): array {
+    if (!isset($fileInput['error']) || $fileInput['error'] === UPLOAD_ERR_NO_FILE) {
+        return ['status' => true, 'filename' => null, 'error' => ''];
+    }
+
+    if ($fileInput['error'] !== UPLOAD_ERR_OK) {
+        return ['status' => false, 'filename' => null, 'error' => 'Terjadi kesalahan saat mengunggah berkas.'];
+    }
+
+    // Validasi ukuran maksimal 2 MB
+    $maxSize = 2 * 1024 * 1024;
+    if ($fileInput['size'] > $maxSize) {
+        return ['status' => false, 'filename' => null, 'error' => 'Ukuran foto maksimal 2 MB!'];
+    }
+
+    // Validasi tipe MIME asli menggunakan Fileinfo (magic bytes)
+    $finfo    = finfo_open(FILEINFO_MIME_TYPE);
+    $mimeType = finfo_file($finfo, $fileInput['tmp_name']);
+    $allowedMimes = [
+        'image/jpeg' => 'jpg',
+        'image/png'  => 'png',
+        'image/webp' => 'webp',
+    ];
+
+    if (!array_key_exists($mimeType, $allowedMimes)) {
+        return ['status' => false, 'filename' => null, 'error' => 'Format berkas tidak valid! Hanya JPG, PNG, atau WEBP.'];
+    }
+
+    if (!is_dir($targetDir)) {
+        mkdir($targetDir, 0755, true);
+    }
+
+    $kodeAman    = preg_replace('/[^a-zA-Z0-9_-]/', '', $kode);
+    $ext         = $allowedMimes[$mimeType];
+    $newFileName = $prefix . '_' . $kodeAman . '_' . bin2hex(random_bytes(6)) . '.' . $ext;
+    $destination = rtrim($targetDir, '/\\') . '/' . $newFileName;
+
+    if (move_uploaded_file($fileInput['tmp_name'], $destination)) {
+        return ['status' => true, 'filename' => $newFileName, 'error' => ''];
+    }
+
+    return ['status' => false, 'filename' => null, 'error' => 'Gagal menyimpan berkas ke folder uploads/.'];
+}
+
+function hapus_foto_lama(?string $fileName, string $targetDir = 'uploads/'): void {
+    if (!empty($fileName)) {
+        $filePath = rtrim($targetDir, '/\\') . '/' . basename($fileName);
+        if (file_exists($filePath) && is_file($filePath)) {
+            unlink($filePath);
+        }
+    }
+}

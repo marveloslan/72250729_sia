@@ -1,99 +1,82 @@
 <?php
-// mahasiswa.php -> Daftar Mahasiswa dengan link ke tambah.php, edit.php, dan hapus.php
-session_start();
+// mahasiswa.php -> Daftar Mahasiswa + Foto Profil + Cetak Laporan & KTM PDF
+require_once 'koneksi.php';
+require_once 'helpers.php';
+check_role(['mahasiswa', 'admin']);
+$isAdmin = (strtolower(trim((string) ($_SESSION['role'] ?? ''))) === 'admin');
 
-// Pesan sukses/gagal dari edit.php (disimpan di $_SESSION['flash'])
-$flash = $_SESSION['flash'] ?? null;
-unset($_SESSION['flash']);
+$halaman   = 'mahasiswa';
+$judul     = 'Mahasiswa';
+$datatable = true;
+require_once 'layout_atas.php';
 ?>
-<!doctype html>
-<html lang="en">
-  <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Mahasiswa</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.9/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-yEPZ7jP9S0QKiUQ0m3jjsO4ProIW7wvR9gXkI7JOGa2XVsw53Yke2bsdkBbjmmiX" crossorigin="anonymous">
-    <link rel="stylesheet" href="https://cdn.datatables.net/3.1.6/css/dataTables.dataTables.min.css">
-  </head>
-  <body>
 
-    <div class="container-fluid">
-        <div>
-            <div class="col-md-12 bg-primary py-4"></div>
-        </div>
-
-        <div class="row">
-            <div class="col-md-2 min-vh-100 border">
-                <div class="d-flex align-items-start mt-4">
-                    <div class="nav flex-column nav-pills me-3">
-                        <a class="nav-link" href="index.php">Home</a>
-                        <a class="nav-link active" href="mahasiswa.php">Mahasiswa</a>
-                        <a class="nav-link" href="dosen.php">Dosen</a>
-                        <a class="nav-link" href="matakuliah.php">Mata Kuliah</a>
-                        <a class="nav-link" href="jadwal.php">Jadwal</a>
-                        <a class="nav-link disabled" href="#">Krs/Khs</a>
-                    </div>
-                </div>
-            </div>
-
-
-            <div class="col-md-10 min-vh-100 border">
-                <?php if ($flash): ?>
-                    <div class="alert alert-<?= htmlspecialchars($flash[0]) ?> alert-dismissible fade show mt-4 mb-0" role="alert">
-                        <?= htmlspecialchars($flash[1]) ?>
-                        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-                    </div>
-                <?php endif; ?>
-
-                <div class="card mt-4">
-                    <div class="card-header">
-                        <a href="tambah.php" class="btn btn-primary">[+] Mahasiswa</a>
-                    </div>
-                    <div class="card-body">
-                        <table id="example" class="display">
-                            <thead>
-                                <tr>
-                                    <th>NIM</th>
-                                    <th>Nama</th>
-                                    <th>Kota</th>
-                                    <th>Aksi</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <?php
-                                require_once "koneksi.php";
-                                $sql = "SELECT * FROM MAHASISWA";
-                                $res = $conn->query($sql);
-                                while ($row = $res->fetch_assoc()) {
-
-                                ?>
-                                <tr>
-                                    <td><?= htmlspecialchars($row['nim']) ?></td>
-                                    <td><?= htmlspecialchars($row['nama']) ?></td>
-                                    <td><?= htmlspecialchars($row['kota']) ?></td>
-                                    <td>
-                                        <a href="edit.php?nim=<?= urlencode($row['nim']) ?>" class="btn btn-success">EDIT</a>
-                                        <a href="hapus.php?nim=<?= urlencode($row['nim']) ?>" class="btn btn-danger"
-                                           onclick="return confirm('Yakin ingin menghapus data ini?');">DELETE</a>
-                                    </td>
-                                </tr>
-                                <?php } ?>
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-            </div>
+<div class="card border-0 shadow-sm mt-2">
+    <div class="card-header bg-white d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <h5 class="fw-semibold mb-0">Daftar Mahasiswa</h5>
+        <div class="d-flex gap-2">
+            <a href="cetak_laporan_mahasiswa.php" target="_blank" class="btn btn-outline-danger btn-sm fw-semibold">
+                Cetak Laporan PDF
+            </a>
+            <?php if ($isAdmin): ?>
+                <a href="tambah.php" class="btn btn-primary btn-sm">[+] Mahasiswa</a>
+            <?php endif; ?>
         </div>
     </div>
+    <div class="card-body">
+        <div class="table-responsive">
+            <table id="example" class="display">
+                <thead>
+                    <tr>
+                        <th>Foto</th>
+                        <th>NIM</th>
+                        <th>Nama</th>
+                        <th>Kota</th>
+                        <th>Kartu</th>
+                        <?php if ($isAdmin): ?>
+                            <th>Aksi</th>
+                        <?php endif; ?>
+                    </tr>
+                </thead>
+                <tbody>
+                    <?php
+                    $res = $conn->query("SELECT * FROM mahasiswa ORDER BY nim");
+                    while ($row = $res->fetch_assoc()) {
+                        $foto = $row['foto'] ?? '';
+                        $adaFoto = ($foto !== '' && file_exists('uploads/' . basename($foto)));
+                    ?>
+                    <tr>
+                        <td>
+                            <?php if ($adaFoto): ?>
+                                <img src="uploads/<?= e(basename($foto)) ?>" alt="Foto"
+                                     class="rounded-circle border" style="width: 45px; height: 45px; object-fit: cover;">
+                            <?php else: ?>
+                                <div class="rounded-circle bg-secondary text-white d-inline-flex align-items-center justify-content-center fw-bold"
+                                     style="width: 45px; height: 45px;">
+                                    <?= e(strtoupper(substr((string) ($row['nama'] ?? '?'), 0, 1))) ?>
+                                </div>
+                            <?php endif; ?>
+                        </td>
+                        <td><?= e($row['nim']) ?></td>
+                        <td><?= e($row['nama']) ?></td>
+                        <td><?= e($row['kota']) ?></td>
+                        <td class="text-nowrap">
+                            <a href="cetak_ktm.php?nim=<?= urlencode($row['nim']) ?>" target="_blank"
+                               class="btn btn-info btn-sm text-dark fw-semibold">KTM PDF</a>
+                        </td>
+                        <?php if ($isAdmin): ?>
+                            <td class="text-nowrap">
+                                <a href="edit.php?nim=<?= urlencode($row['nim']) ?>" class="btn btn-success btn-sm">EDIT</a>
+                                <a href="hapus.php?nim=<?= urlencode($row['nim']) ?>" class="btn btn-danger btn-sm"
+                                   onclick="return confirm('Yakin ingin menghapus data ini?');">DELETE</a>
+                            </td>
+                        <?php endif; ?>
+                    </tr>
+                    <?php } ?>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
 
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.9/dist/js/bootstrap.bundle.min.js" integrity="sha384-WyOxWvTyr1QaMPfiPJSv76iReVthorl5uWlFtZPyK0IEB0hGzo9y5Bp9mYanr8Bu" crossorigin="anonymous"></script>
-    <script src="https://cdn.datatables.net/3.1.6/js/dataTables.min.js"></script>
-
-    <script>
-        new DataTable('#example', {
-            columnDefs: [{ orderable: false, targets: -1 }] // kolom Aksi tidak bisa diurutkan
-        });
-    </script>
-
-</body>
-</html>
+<?php require_once 'layout_bawah.php'; ?>

@@ -2,6 +2,8 @@
 // hapus_jadwal.php -> Hapus Jadwal (DELETE). Hanya menerima POST dari tombol DELETE di jadwal.php
 require_once 'koneksi.php';
 require_once 'fungsi.php';
+require_once 'helpers.php';
+check_role(['admin']);
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $kunci = trim($_POST['jadwalID'] ?? '');

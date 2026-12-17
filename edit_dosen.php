@@ -1,84 +1,119 @@
 <?php
-// edit_dosen.php -> Form ubah Dosen (UPDATE)
+// edit_dosen.php -> Edit Data Dosen + Upload Foto Profil (Khusus Admin)
 require_once 'koneksi.php';
+require_once 'helpers.php';
 require_once 'fungsi.php';
+check_role(['admin']);
 
-$halaman = 'dosen';
-$judul   = 'Edit Dosen';
-$error   = '';
-
-// Kunci data yang diubah (dari link ?nik=... atau input tersembunyi saat submit)
-$target = $_GET['nik'] ?? $_POST['nik_lama'] ?? '';
-if ($target === '') {
-    header("Location: dosen.php");
-    exit;
-}
-
-// Ambil data lama
-$stmt = $conn->prepare("SELECT * FROM DOSEN WHERE nik = ?");
-$stmt->bind_param("s", $target);
-$stmt->execute();
-$row = $stmt->get_result()->fetch_assoc();
-$stmt->close();
-
-if (!$row) {
-    flash_set('danger', 'Data dosen tidak ditemukan.');
-    header("Location: dosen.php");
-    exit;
-}
-
-// Proses form
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $data = ['namaDosen' => ''];
-    foreach ($data as $f => $v) {
-        $data[$f] = trim($_POST[$f] ?? '');
+    $nik       = trim((string) ($_POST['nik'] ?? ''));
+    $namaDosen = trim((string) ($_POST['namaDosen'] ?? ''));
+    $fotoLama  = !empty($_POST['foto_lama']) ? (string) $_POST['foto_lama'] : null;
+
+    if ($nik === '' || $namaDosen === '') {
+        flash_set('danger', 'NIK dan Nama Dosen wajib diisi.');
+        header('Location: edit_dosen.php?nik=' . urlencode($nik));
+        exit;
     }
 
-    if (in_array('', $data, true)) {
-        $error = 'Semua kolom wajib diisi.';
-    } else {
-        $stmt = $conn->prepare("UPDATE DOSEN SET namaDosen = ? WHERE nik = ?");
-        $params = array_merge(array_values($data), [$target]);
-        $stmt->bind_param("ss", ...$params);
+    $fotoFinal = $fotoLama;
+    $fotoBaru  = null;
 
-        if (eksekusi($stmt, $galat)) {
-            $stmt->close();
-            flash_set('success', 'Data dosen berhasil diperbarui.');
-            header("Location: dosen.php");
+    if (isset($_FILES['foto']) && $_FILES['foto']['error'] !== UPLOAD_ERR_NO_FILE) {
+        $hasilUpload = upload_foto_profil($_FILES['foto'], $nik, 'dsn');
+        if (!$hasilUpload['status']) {
+            flash_set('danger', 'Gagal Upload Foto: ' . $hasilUpload['error']);
+            header('Location: edit_dosen.php?nik=' . urlencode($nik));
             exit;
         }
-        $error = pesan_galat($galat);
-        $stmt->close();
+        $fotoBaru  = $hasilUpload['filename'];
+        $fotoFinal = $fotoBaru;
     }
-    $row = array_merge($row, $data); // tampilkan kembali isian terakhir
+
+    $stmt = $conn->prepare("UPDATE dosen SET namaDosen = ?, foto = ? WHERE nik = ?");
+    $stmt->bind_param('sss', $namaDosen, $fotoFinal, $nik);
+
+    $galat = null;
+    if (eksekusi($stmt, $galat)) {
+        if ($fotoBaru !== null) {
+            hapus_foto_lama($fotoLama);
+        }
+        flash_set('success', 'Data dosen berhasil diperbarui.');
+        $stmt->close();
+        header('Location: dosen.php');
+        exit;
+    } else {
+        if ($fotoBaru !== null) {
+            hapus_foto_lama($fotoBaru);
+        }
+        flash_set('danger', pesan_galat($galat));
+        $stmt->close();
+        header('Location: edit_dosen.php?nik=' . urlencode($nik));
+        exit;
+    }
 }
-require 'layout_atas.php';
+
+$nikTarget = trim((string) ($_GET['nik'] ?? ''));
+if ($nikTarget === '') {
+    flash_set('danger', 'Parameter NIK tidak ditemukan.');
+    header('Location: dosen.php');
+    exit;
+}
+
+$stmt = $conn->prepare("SELECT nik, namaDosen, foto FROM dosen WHERE nik = ?");
+$stmt->bind_param('s', $nikTarget);
+$stmt->execute();
+$data = $stmt->get_result()->fetch_assoc();
+$stmt->close();
+
+if (!$data) {
+    flash_set('danger', 'Data dosen tidak ditemukan.');
+    header('Location: dosen.php');
+    exit;
+}
+
+$halaman   = 'dosen';
+$judul     = 'Edit Dosen';
+$datatable = false;
+require_once 'layout_atas.php';
 ?>
-                <div class="card mt-4">
-                    <div class="card-header d-flex justify-content-between align-items-center">
-                        <h5 class="mb-0">Edit Dosen</h5>
-                        <a href="dosen.php" class="btn btn-secondary">Kembali</a>
-                    </div>
-                    <div class="card-body">
-                        <?php if ($error): ?>
-                            <div class="alert alert-danger"><?= e($error) ?></div>
-                        <?php endif; ?>
 
-                        <form method="post" class="col-md-6 px-0">
-                            <input type="hidden" name="nik_lama" value="<?= e($target) ?>">
+<div class="card border-0 shadow-sm mt-2 col-lg-6">
+    <div class="card-header bg-white">
+        <h5 class="fw-semibold mb-0">Edit Data Dosen</h5>
+    </div>
+    <div class="card-body p-4">
+        <form action="edit_dosen.php" method="POST" enctype="multipart/form-data">
+            <input type="hidden" name="foto_lama" value="<?= e($data['foto'] ?? '') ?>">
 
-                            <div class="mb-3">
-                                <label class="form-label">NIK</label>
-                                <input type="text" class="form-control" value="<?= e($row['nik']) ?>" readonly>
-                                <div class="form-text">NIK adalah kunci data dan tidak dapat diubah.</div>
-                            </div>
-                            <div class="mb-3">
-                                <label class="form-label">Nama Dosen</label>
-                                <input type="text" name="namaDosen" class="form-control" value="<?= e($row['namaDosen']) ?>" required>
-                            </div>
-                            <button type="submit" class="btn btn-success">Simpan Perubahan</button>
-                            <a href="dosen.php" class="btn btn-secondary">Batal</a>
-                        </form>
-                    </div>
-                </div>
-<?php require 'layout_bawah.php'; ?>
+            <div class="mb-3">
+                <label class="form-label fw-semibold">NIK</label>
+                <input type="text" class="form-control bg-light" name="nik" value="<?= e($data['nik']) ?>" readonly>
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label fw-semibold">Nama Dosen</label>
+                <input type="text" class="form-control" name="namaDosen" value="<?= e($data['namaDosen']) ?>" required>
+            </div>
+
+            <div class="mb-4">
+                <label class="form-label fw-semibold d-block">Foto Profil Saat Ini</label>
+                <?php if (!empty($data['foto']) && file_exists('uploads/' . basename($data['foto']))): ?>
+                    <img src="uploads/<?= e(basename($data['foto'])) ?>" alt="Foto Dosen"
+                         class="img-thumbnail mb-2" style="width: 100px; height: 100px; object-fit: cover;">
+                <?php else: ?>
+                    <p class="text-muted small fst-italic mb-2">Belum ada foto profil.</p>
+                <?php endif; ?>
+                <input class="form-control" type="file" name="foto" accept="image/jpeg, image/png, image/webp">
+                <div class="form-text">Format JPG/PNG/WEBP maksimal 2 MB. Kosongkan jika tidak ingin mengganti foto.</div>
+            </div>
+
+            <div class="d-flex justify-content-between">
+                <a href="dosen.php" class="btn btn-outline-secondary">Batal</a>
+                <button type="submit" class="btn btn-primary">Simpan Perubahan</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<?php require_once 'layout_bawah.php'; ?>

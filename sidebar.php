@@ -9,6 +9,5 @@ $halaman = $halaman ?? '';
     <a class="nav-link <?= $halaman === 'dosen'      ? 'active' : '' ?>" href="dosen.php">Dosen</a>
     <a class="nav-link <?= $halaman === 'matakuliah' ? 'active' : '' ?>" href="matakuliah.php">Mata Kuliah</a>
     <a class="nav-link <?= $halaman === 'jadwal'     ? 'active' : '' ?>" href="jadwal.php">Jadwal</a>
-    <a class="nav-link disabled" href="#">Registrasi</a>
-    <a class="nav-link disabled" href="#">Krs/Khs</a>
+    <a class="nav-link <?= $halaman === 'krs'     ? 'active' : '' ?>" href="krs.php">Krs/Khs</a>
 </div>

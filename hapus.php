@@ -2,6 +2,8 @@
 // hapus.php -> Hapus Mahasiswa lewat link: hapus.php?nim=...
 session_start();
 require_once 'koneksi.php';
+require_once 'helpers.php';
+check_role(['admin']);
 
 $nim = $_GET['nim'] ?? '';
 
